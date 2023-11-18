@@ -41,7 +41,6 @@ What are `serde_pubkey` and friends? They're modules that we define now:
 ```rust
 use generic_array::GenericArray;
 use hpke::{
-    kem::{Kem as KemTrait},
     Deserializable, Serializable,
 };
 use serde::{de::Error, Deserialize, Deserializer, Serialize, Serializer};
@@ -50,72 +49,35 @@ use serde::{de::Error, Deserialize, Deserializer, Serialize, Serializer};
 // here. All this is is casting to/from GenericArray, and using GenericArray's serde impl, just as
 // the original did it.
 
-pub(crate) mod serde_pubkey {
-    use super::*;
+// Impl serde for $t: hpke::{Serializable, Deserializable}
+macro_rules! impl_serde {
+    ($modname:ident, $t:ty) => {
+        pub(crate) mod $modname {
+            use super::*;
 
-    pub(crate) fn serialize<S: Serializer>(
-        public_key: &HpkePublicKey,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        let arr = public_key.to_bytes();
-        arr.serialize(serializer)
-    }
+            pub(crate) fn serialize<S: Serializer>(
+                val: &$t,
+                serializer: S,
+            ) -> Result<S::Ok, S::Error> {
+                let arr = val.to_bytes();
+                arr.serialize(serializer)
+            }
 
-    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<HpkePublicKey, D::Error> {
-        let arr =
-            GenericArray::<u8, <HpkePublicKey as Serializable>::OutputSize>::deserialize(
-                deserializer,
-            )?;
-        HpkePublicKey::from_bytes(&arr).map_err(D::Error::custom)
-    }
+            pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+                deserializer: D,
+            ) -> Result<$t, D::Error> {
+                let arr = GenericArray::<u8, <$t as Serializable>::OutputSize>::deserialize(
+                    deserializer,
+                )?;
+                <$t>::from_bytes(&arr).map_err(D::Error::custom)
+            }
+        }
+    };
 }
 
-pub(crate) mod serde_privkey {
-    use super::*;
-    use hpke::Serializable;
-
-    pub(crate) fn serialize<S: Serializer>(
-        private_key: &HpkePrivateKey,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        let arr = private_key.to_bytes();
-        arr.serialize(serializer)
-    }
-
-    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<HpkePrivateKey, D::Error> {
-        let arr =
-            GenericArray::<u8, <HpkePrivateKey as Serializable>::OutputSize>::deserialize(
-                deserializer,
-            )?;
-        HpkePrivateKey::from_bytes(&arr).map_err(D::Error::custom)
-    }
-}
-
-pub(crate) mod serde_encapped_key {
-    use super::*;
-
-    pub(crate) fn serialize<S: Serializer>(
-        encapped_key: &HpkeEncappedKey,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        let arr = encapped_key.to_bytes();
-        serializer.serialize_bytes(&arr)
-    }
-
-    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<HpkeEncappedKey, D::Error> {
-        let arr =
-            GenericArray::<u8, <HpkeEncappedKey as Serializable>::OutputSize>::deserialize(
-                deserializer,
-            )?;
-        HpkeEncappedKey::from_bytes(&arr).map_err(D::Error::custom)
-    }
-}
+impl_serde!(serde_pubkey, HpkePublicKey);
+impl_serde!(serde_privkey, HpkePrivateKey);
+impl_serde!(serde_encapped_key, HpkeEncappedKey);
 ```
 
 And that's it. Now everything should work exactly as before.
