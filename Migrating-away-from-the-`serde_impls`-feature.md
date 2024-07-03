@@ -1,6 +1,8 @@
 Since version 0.12, there is no more `serde_impls` feature in `hpke`. This means that `serde::{Serialize, Deserialize}` are no longer implemented for `AeadTag`, `PublicKey`, or `PrivateKey` (for any `kem::{PublicKey, PrivateKey}`).
 
-If you were using these serde implementations and absolutely **must** maintain compatibility with the previous format, here's what you can do. (Note: if you aren't in the situation where you need to maintain compatiblity, you should consider how precisely you want to serialize fixed-length byte sequences in your format. There are a lot of options and it can make a big difference. See the discussion [here](https://github.com/rozbb/rust-hpke/pull/53)).
+If you were using these serde implementations and absolutely **must** maintain compatibility with the previous format, here's what you can do.
+
+**Note:** if you aren't in the situation where you need to maintain compatiblity, you should consider how precisely you want to serialize fixed-length byte sequences in your format. There are a lot of options and it can make a big difference. See the discussion [here](https://github.com/rozbb/rust-hpke/pull/53).
 
 First, import `generic_array`. Versions `0.14` and `1.x.x` are fine.
 
@@ -44,6 +46,7 @@ use hpke::{
     Deserializable, Serializable,
 };
 use serde::{de::Error, Deserialize, Deserializer, Serialize, Serializer};
+use zeroize::Zeroize;
 
 // A previous version of hpke had serde impls. For backwards compatibility, we re-implement that
 // here. All this is is casting to/from GenericArray, and using GenericArray's serde impl, just as
@@ -60,7 +63,9 @@ macro_rules! impl_serde {
                 serializer: S,
             ) -> Result<S::Ok, S::Error> {
                 let arr = val.to_bytes();
-                arr.serialize(serializer)
+                let ret = arr.serialize(serializer);
+                arr.zeroize();
+                ret
             }
 
             pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
