@@ -62,7 +62,7 @@ macro_rules! impl_serde {
                 val: &$t,
                 serializer: S,
             ) -> Result<S::Ok, S::Error> {
-                let arr = val.to_bytes();
+                let mut arr = val.to_bytes();
                 let ret = arr.serialize(serializer);
                 arr.zeroize();
                 ret
